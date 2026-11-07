@@ -1,0 +1,13 @@
+.publish/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Router replay outputs (tests/test_router_replay.py).
+# These are GENERATED measurement artifacts, never test inputs — the harness
+# only ever writes them (write_jsonl at lines 308/310) and nothing reads them
+# back. They are derived from the local transcript archive, written 0600, and
+# regenerate on every run with non-deterministic row ordering, so tracking them
+# produced churn diffs of ~1,500 lines that were pure reordering.
+tests/fixtures/router_replay_results.jsonl
+tests/fixtures/router_labels.jsonl

@@ -1,0 +1,106 @@
+{
+  "_TEMPLATE": "Structure only. Every value is a placeholder. Nothing here reflects any real deployment. A completed copy of this file records internal paths, cost data and open security findings — keep it OUT of a public repository.",
+
+  "project": "<project-name>",
+  "description": "<one paragraph: what is being built and why>",
+  "specPath": "<path to the source-of-truth spec>",
+  "projectPath": "<repo root>",
+  "tier": "TRIVIAL | MINOR | STANDARD | MAJOR",
+  "tierScore": 0.0,
+  "tierSignals": {
+    "_note": "Weights must sum to 1.0. Score = sum(value * weight).",
+    "scope": { "value": 0, "weight": 0.25, "rationale": "<1 single file -> 4 new repo>" },
+    "type": { "value": 0, "weight": 0.20, "rationale": "<1 bugfix -> 4 greenfield>" },
+    "risk": { "value": 0, "weight": 0.20, "rationale": "<1 reversible -> 4 irreversible>" },
+    "ambiguity": { "value": 0, "weight": 0.15, "rationale": "<1 crystal clear -> 4 unknowns>" },
+    "intent_sensitivity": { "value": 0, "weight": 0.20, "rationale": "<1 no hard limits touched -> 4 intersects several>" }
+  },
+
+  "phase": 0,
+  "phaseName": "<current phase>",
+  "step": 0,
+  "stepName": "<current step>",
+  "status": "in_progress | blocked | completed",
+
+  "scope": {
+    "in_scope": ["<what this workflow will deliver>"],
+    "out_of_scope": ["<what it will NOT, and why — state prior work explicitly so it is not rebuilt>"]
+  },
+
+  "hard_constraints": [
+    "<a constraint whose violation is a build failure, not a preference>"
+  ],
+
+  "open_questions": [
+    {
+      "id": "OQ-1",
+      "question": "<a decision only the owner can make>",
+      "status": "open | resolved",
+      "blocking_phase": 0,
+      "answer": "<null until answered — do not infer it>",
+      "operator_accepted_risk": "<what they were told when they chose>"
+    }
+  ],
+
+  "verification_status": {
+    "_note": "Gate ids. At the highest tier every gate blocks; at lower tiers some are advisory.",
+    "post_architect": "pending | pass | fail",
+    "post_ciso": "pending | pass | approve_with_conditions | fail",
+    "post_qa": "pending",
+    "post_implementation": "pending",
+    "pre_release": "pending",
+    "completeness_validation": "pending"
+  },
+
+  "spec_alignment": {
+    "_note": "Run after the architect, BEFORE any implementation. Catches comprehension drift while it is still cheap.",
+    "verdict": "ALIGNED | DRIFT | AMBIGUOUS",
+    "issues": [],
+    "re_dispatches": 0
+  },
+
+  "builder_readback": {
+    "_note": "Aviation-style readback. The implementer echoes its understanding BEFORE writing code. Assumptions listed here are the ones to check first.",
+    "understanding_summary": "<implementer's own words>",
+    "files_planned": [],
+    "assumptions": ["<every gap it filled with a guess>"],
+    "questions": [],
+    "verdict": "PROCEED | ESCALATE | CORRECT"
+  },
+
+  "agents_invoked": [
+    { "agent": "<namespace:agent>", "phase": "<phase>", "output": "<artifact>", "status": "returned" }
+  ],
+
+  "token_budget": {
+    "_note": "On a subscription this is cost AVOIDED, not cost incurred. Log EVERY dispatch — a partial log understates the figure and defeats the point.",
+    "total_output_tokens": 0,
+    "total_cost_usd": 0.0,
+    "dispatches": [
+      { "agent": "<namespace:agent>", "model": "<tier>", "phase": "<phase>", "reported_tokens": 0, "cost_usd_avoided": 0.0 }
+    ],
+    "accounting_note": "<state the input/output split assumption openly; score conservatively>"
+  },
+
+  "findings": [
+    {
+      "id": "<ID>",
+      "severity": "high | medium | low",
+      "claim": "<what a reviewing agent asserted>",
+      "status": "CONFIRMED | NOT REPRODUCED | RESOLVED — <how it was independently checked>"
+    }
+  ],
+
+  "process_gaps": [
+    {
+      "id": "PG-1",
+      "gap": "<a mandatory step that was skipped>",
+      "owner": "<who skipped it>",
+      "root_cause": "<usually: optimising for throughput on a long gate chain>",
+      "remediation": "<what was done about it>"
+    }
+  ],
+
+  "remediation_loops": 0,
+  "critic_rejections": 0
+}

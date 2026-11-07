@@ -1,0 +1,14 @@
+{
+  "name": "bulletproof-orchestrator",
+  "description": "Lightweight orchestration for Claude Code",
+  "owner": { "name": "bulletproofsoftware-ai" },
+  "plugins": [
+    {
+      "name": "bulletproof-orchestrator",
+      "description": "Main session acts as a lightweight orchestrator: delegates read-many/return-little work to subagents, keeps only cited conclusions",
+      "version": "0.2.11",
+      "source": "./",
+      "author": { "name": "bulletproofsoftware-ai" }
+    }
+  ]
+}

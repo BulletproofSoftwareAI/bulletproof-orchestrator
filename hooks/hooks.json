@@ -1,0 +1,49 @@
+{
+  "description": "bulletproof-orchestrator: router, delegation nudge, session posture injector and digest write guard. Set BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS=off (or 0/false/no, any case) when the same hooks are installed through hooks/install.sh.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"${BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS:-on}\" in [Oo][Ff][Ff]|0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]) ;; *) python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/orchestrator_route.py\" ;; esac",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"${BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS:-on}\" in [Oo][Ff][Ff]|0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]) ;; *) python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/orchestrator_session_context.py\" ;; esac",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"${BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS:-on}\" in [Oo][Ff][Ff]|0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]) ;; *) python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/delegate_nudge.py\" ;; esac",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"${BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS:-on}\" in [Oo][Ff][Ff]|0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]) ;; *) python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/digest_write_guard.py\" ;; esac",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

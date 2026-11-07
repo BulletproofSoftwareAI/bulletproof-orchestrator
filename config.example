@@ -1,0 +1,32 @@
+# bulletproof-orchestrator configuration (all optional).
+#
+# Put the ones you need in the "env" block of your Claude Code settings.json,
+# e.g. { "env": { "ORCHESTRATOR_MODE": "live" } }. For a managed install
+# (hooks/install.sh), pass them in the hook command's environment instead.
+# Values below are placeholders / shipped defaults.
+
+# shadow = log verdicts only (default); live = router, nudge and injector emit.
+ORCHESTRATOR_MODE=shadow
+
+# Claude Code's own config directory. State goes to $CLAUDE_CONFIG_DIR/state/.
+# Leave unset to use ~/.claude.
+# CLAUDE_CONFIG_DIR=/path/to/claude-config
+
+# on (default) = the plugin's hooks run; off/0/false/no (any case) = they exit
+# immediately. Any other value leaves them on.
+# Set off when the same hooks are installed via hooks/install.sh.
+BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS=on
+
+# |-separated substrings that identify prompts from your own scheduled/headless
+# loops. Only changes the shadow-log prompt_class label. Empty by default.
+BULLETPROOF_ORCHESTRATOR_HEADLESS_MARKERS=
+
+# Per-hook kill switches (1 = no log, no output). Unset by default.
+# ORCHESTRATOR_ROUTE_DISABLED=1
+# DELEGATE_NUDGE_DISABLED=1
+# ORCHESTRATOR_CONTEXT_DISABLED=1
+
+# Silence a hook inside a headless loop (set in that loop's launcher only).
+# ORCHESTRATOR_ROUTE_SKIP_HEADLESS=1
+# DELEGATE_NUDGE_SKIP_HEADLESS=1
+# ORCHESTRATOR_CONTEXT_SKIP_HEADLESS=1
