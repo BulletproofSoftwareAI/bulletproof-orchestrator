@@ -47,14 +47,14 @@ bytecode caches behind (Apple's Python would otherwise write them under
 From a shell (or the same commands as `/plugin ...` inside a session):
 
 ```bash
-claude plugin marketplace add bulletproofsoftware-ai/bulletproof-orchestrator
+claude plugin marketplace add BulletproofSoftwareAI/bulletproof-orchestrator
 claude plugin install bulletproof-orchestrator@bulletproof-orchestrator
 ```
 
 Or from a local clone (useful for development):
 
 ```bash
-git clone https://github.com/bulletproofsoftware-ai/bulletproof-orchestrator
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-orchestrator
 claude --plugin-dir ./bulletproof-orchestrator        # one session, nothing installed
 # or register the clone as a marketplace:
 #   claude plugin marketplace add ./bulletproof-orchestrator
