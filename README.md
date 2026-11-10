@@ -12,7 +12,7 @@ bulletproof-validation-gate).
 A subagent reads a lot and returns a little, so the orchestrator learns the
 answer without paying the context cost of the search.
 
-**What ships (v0.2.11):**
+**What ships (v0.2.12):**
 
 | Component | File | What it does |
 |---|---|---|
