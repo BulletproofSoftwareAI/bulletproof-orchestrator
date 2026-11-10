@@ -111,6 +111,18 @@ _MARKER_RE = re.compile(
 )
 _WS_RUN_RE = re.compile(r"[ \t]{2,}")
 
+# One pass of the strip rules can itself ASSEMBLE a forbidden construct out of
+# the pieces it leaves behind: "[ver[verified]ified]" loses its inner marker and
+# the halves rejoin as "[verified]"; "``<!--x-->`" loses its comment and becomes
+# a fence. So the rules run to a fixed point. The bound keeps the work linear in
+# practice; input still changing after that many passes is nested deliberately
+# and is REJECTED, never written.
+MAX_STRIP_PASSES = 8
+
+
+class SanitizeReject(ValueError):
+    """Untrusted text that cannot be reduced to a marker-free, structure-free line."""
+
 # --- §6.3 citation validator (C1-C4) ---------------------------------------
 _C1 = re.compile(r"""(?:^|\s)(/|\./|[\w.-]+/)[\w./-]+\.\w+(?::\d+|\s*["'“”].{3,}["'“”])""")
 _C2 = re.compile(r"`[^`]{3,}`\s*(?:->|→|returned|printed|output:)\s*\S")
@@ -134,7 +146,36 @@ def sanitize_untrusted(text: str) -> str:
     caps are NOT applied here: over-long and over-numerous bullets are rejected
     by the caller after sanitization (C-2b), because truncating them here would
     hide the evasion attempt.
+
+    The rules run to a FIXED POINT (see MAX_STRIP_PASSES). Raises SanitizeReject
+    when the text is still changing at the bound, or when a marker, fence or
+    HTML-comment delimiter survives; the caller rejects the bullet.
     """
+    for _ in range(MAX_STRIP_PASSES):
+        before = text
+        text = _strip_once(text)
+        if text == before:
+            break
+    else:
+        if _strip_once(text) != text:
+            raise SanitizeReject(
+                f"still changing after {MAX_STRIP_PASSES} strip passes (nested forgery)"
+            )
+    # Re-check the invariant directly rather than trust the loop: after this
+    # function the ONLY provenance marker on a written line is the one main()
+    # mints (§6.9.2).
+    for rx, what in (
+        (_MARKER_RE, "provenance marker"),
+        (_FENCE_RE, "code fence"),
+        (_HTML_COMMENT_FRAG_RE, "HTML comment delimiter"),
+    ):
+        if rx.search(text):
+            raise SanitizeReject(f"{what} survived sanitization")
+    return text
+
+
+def _strip_once(text: str) -> str:
+    """One pass of the §6.9.3 strip rules, in order."""
     text = _ANSI_RE.sub("", text)
     text = _CTRL_RE.sub("", text)
     text = _LEADING_HASH_RE.sub("", text)
@@ -259,7 +300,11 @@ def main(argv=None) -> int:
     if not AGENT_RE.match(args.agent or ""):
         sys.stderr.write("orchestrator-digest: REJECTED — invalid --agent name.\n")
         return EXIT_REJECT
-    task = TASK_SUB_RE.sub("-", sanitize_untrusted(args.task or "-"))[:40] or "-"
+    try:
+        task = TASK_SUB_RE.sub("-", sanitize_untrusted(args.task or "-"))[:40] or "-"
+    except SanitizeReject as exc:
+        sys.stderr.write(f"orchestrator-digest: REJECTED — --task: {exc}.\n")
+        return EXIT_REJECT
 
     raw = sys.stdin.read(MAX_STDIN_BYTES)
 
@@ -271,7 +316,11 @@ def main(argv=None) -> int:
         return EXIT_REJECT
 
     # STEP 4 — sanitize every bullet.
-    bullets = [sanitize_untrusted(b) for b in candidates]
+    try:
+        bullets = [sanitize_untrusted(b) for b in candidates]
+    except SanitizeReject as exc:
+        sys.stderr.write(f"orchestrator-digest: REJECTED — bullet: {exc}.\n")
+        return EXIT_REJECT
     # A bullet is one line by construction; re-split defensively so the count in
     # STEP 5 is taken over exactly what would be written.
     flattened = []

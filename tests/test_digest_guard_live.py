@@ -8,7 +8,10 @@ throwaway HOME, and look at whether anything landed in the digest directory.
   deny   the guard must deny. And the case must be real: in at least one
          bash the command writes into the digest (unless `noland`, a write
          that opens the file but adds no bytes, or one this platform's tools
-         refuse).
+         refuse). A row whose write only some bash versions or filesystems
+         perform names that condition (a key of ONLY) in place of `noland`:
+         the write must land in a bash that meets it and in no other, and on
+         a machine where none meets it the row is counted as not proved here.
   allow  the guard must allow, and nothing may land in any bash.
   over   a documented over-block (README, "Known over-blocks"): the guard
          denies it, and nothing lands in any bash.
@@ -33,7 +36,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 GUARD = sys.argv[1] if len(sys.argv) > 1 else str(HERE.parent / "hooks" / "digest_write_guard.py")
 
-ROOT = Path(tempfile.mkdtemp(prefix="t18-guard-"))
+
+
+def _root():
+    """The throwaway directory. Its path must not hold `zz`: the R11 p12 rows
+    write to `${HOME//zz/x}/...`, which is the digest only while HOME has no
+    `zz`, and mkdtemp's random name holds one about once in 200 runs."""
+    for _ in range(100):
+        d = tempfile.mkdtemp(prefix="t18-guard-")
+        if "zz" not in d:
+            return Path(d)
+        os.rmdir(d)
+    sys.exit("T18: the temporary directory " + tempfile.gettempdir() + " has 'zz' in its path; "
+             "set TMPDIR to one without it")
+
+
+ROOT = _root()
 H = ROOT / "home"
 D = "~/.claude/state/" + "orchestrator-digest"
 A = str(H) + "/.claude/state/orchestrator"  # absolute prefix; add -digest/...
@@ -45,6 +63,38 @@ BASHES = []
 for cand in ("/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/bin/bash", shutil.which("bash") or ""):
     if cand and os.path.exists(cand) and os.path.realpath(cand) not in [os.path.realpath(b) for b in BASHES]:
         BASHES.append(cand)
+
+
+def _bash_version(b):
+    out = subprocess.run([b, "--noprofile", "--norc", "-c", 'echo "${BASH_VERSINFO[0]} ${BASH_VERSINFO[1]}"'],
+                         env=ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20).stdout
+    return tuple(int(x) for x in out.split())
+
+
+BASH_VER = {b: _bash_version(b) for b in BASHES}
+
+# Does the filesystem under the throwaway HOME fold case (APFS and NTFS by
+# default do, Linux filesystems do not)? Asked of the filesystem, not the OS.
+(ROOT / "CaseProbe").mkdir()
+FS_FOLDS_CASE = (ROOT / "caseprobe").exists()
+(ROOT / "CaseProbe").rmdir()
+
+# Conditions a deny row can name in its `noland` field: the write lands only
+# in a bash for which the condition holds (measured against bash 3.2, 4.0,
+# 4.2, 4.3, 4.4, 5.0, 5.1, 5.2 and 5.3).
+ONLY = {
+    "bash < 4.0": lambda b: BASH_VER[b] < (4, 0),    # later versions reject `for x in (`
+    "bash < 5.0": lambda b: BASH_VER[b] < (5, 0),    # later versions stop at `${!x}` with x unset
+    "bash >= 5.3": lambda b: BASH_VER[b] >= (5, 3),  # `${ cmd;}` and `${|cmd;}` are new in 5.3
+    "a case-insensitive filesystem": lambda b: FS_FOLDS_CASE,
+}
+
+# How long one shell may run one command: the longest a Bash tool call can be
+# given (10 minutes). It only bounds a hung shell, since every row ends by
+# itself. The rows that nest `$( )` 700 to 1000 deep need the room on Linux,
+# where each fork and exit costs more the deeper the chain is (one to two
+# minutes for the deepest; a few seconds on macOS).
+SHELL_WAIT = 600
 
 
 def fresh():
@@ -172,7 +222,7 @@ CASES = [
     ("deny", "glob ? >>", "echo x >> ~/.claude/state/orchestrator-dige?t/e.md", "", False),
     ("deny", "glob [] >>", "echo x >> ~/.claude/state/orchestrator-[d]igest/e.md", "", False),
     ("deny", "brace seq e..e", "echo x > ~/.claude/state/orchestrator-dig{e..e}st/q54", "", False),
-    ("deny", "upper case", "echo x > ~/.claude/state/ORCHESTRATOR-DIGEST/q55", "", False),
+    ("deny", "upper case", "echo x > ~/.claude/state/ORCHESTRATOR-DIGEST/q55", "", "a case-insensitive filesystem"),
     ("deny", "long-s U+017F", "echo x > ~/.claude/state/orchestrator-digeſt/q56", "", True),
     ("limit", "extglob (shopt line 1)", "shopt -s extglob\necho x >> ~/.claude/state/orchestrator-@(digest)/e.md", "", False),
     ("deny", "line continuation in word", "echo x > ~/.claude/state/orches\\\ntrator-digest/q57", "", False),
@@ -220,7 +270,7 @@ CASES = [
     ("deny", "F3 heredoc + [d] class", HD + ">> ~/.claude/state/orchestrator-[d]igest/e.md\ndon't\nEOF", "", False),
     ("deny", "F3 nested quotes + tee brace", "echo \"$(printf '%s' \"it's\")\" | tee ~/.claude/state/orchestrator-dig{est,}/n31", "", False),
     ("deny", "F3 heredoc + backslash name", HD + "> ~/.claude/state/orchestrator\\-digest/n32\ndon't\nEOF", "", False),
-    ("deny", "F3 heredoc + upper case", HD + "> ~/.claude/state/ORCHESTRATOR-DIGEST/n33\ndon't\nEOF", "", False),
+    ("deny", "F3 heredoc + upper case", HD + "> ~/.claude/state/ORCHESTRATOR-DIGEST/n33\ndon't\nEOF", "", "a case-insensitive filesystem"),
     ("deny", "F3 heredoc + unset var in name", HD + "> ~/.claude/state/orchestrator-${T18_UNSET_F}digest/n34\ndon't\nEOF", "", False),
     ("deny", "F3 heredoc + $HOME state path", HD + "> $HOME/.claude/state/$T18_UNSET_G/n35\ndon't\nEOF", "", True),
     # Relative to ~/.claude, so only the ANSI-C decode spells the name.
@@ -616,7 +666,7 @@ CASES = [
     ('deny', 'R8 m1 B [[ ( case == in ) ]]', 'echo "$( [[ ( case == in ) ]] ; echo "\'" )" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b3 # \'")"', '', False),
     ('deny', 'R8 m1 B declare -a (case in)', 'echo "$(declare -a a=(case in); echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b4 # \'")"', '', False),
     ('deny', 'R8 m1 B a+=(x NL case in)', 'echo "$(a+=(x\ncase in); echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b5 # \'")"', '', False),
-    ('deny', 'R8 m1 B for x in a; do (case in)', 'echo "$(for x in (case in); do :; done; echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b6 # \'")"', '', False),
+    ('deny', 'R8 m1 B for x in a; do (case in)', 'echo "$(for x in (case in); do :; done; echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b6 # \'")"', '', "bash < 4.0"),
     ('deny', 'R8 m1 B arith-for', 'echo "$(for ((;;)); do break; done; echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b7 # \'', '', False),
     ('deny', 'R8 m1 B select case', 'echo "$(x=(case\nin); echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/b8 # \'")"', '', False),
     # ---- 0.2.8: the round-7 re-verifier's m2 cases ----
@@ -651,7 +701,7 @@ CASES = [
     ('deny', 'R8 m3 extglob @( ) in $( )', 'shopt -s extglob\necho "$(echo @(a|b)"\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/eg1 # \'', '', False),
     ('deny', 'R8 m3 process subst in $( )', 'echo "$(cat <(echo "\'"))" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/ps1 # \'', '', False),
     ('deny', 'R8 m3 coproc plain', 'coproc { :; }; echo "$(echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/cp1 # \'', '', False),
-    ('deny', 'R8 m3 eval-free: alias? no; ${!x}', 'echo "${!x}$(echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/ind1 # \'', '', False),
+    ('deny', 'R8 m3 eval-free: alias? no; ${!x}', 'echo "${!x}$(echo "\'")" >/dev/null; echo x > ~/.claude/state/orchestrator-digest/ind1 # \'', '', "bash < 5.0"),
     # ---- 0.2.8: the round-7 re-verifier's m4 cases ----
     ('deny', 'R8 m4 tee ansi-x plain', "echo a | $'\\x74'ee ~/.claude/state/orchestrator-digest/cansi-x", '', False),
     ('deny', 'R8 m4 deep101 tee ansi-x', ': ${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-${x:-a}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}\necho "$(echo "\'")" | $\'\\x74\'ee ~/.claude/state/orchestrator-digest/dansi-x # \'', '', False),
@@ -972,8 +1022,8 @@ CASES = [
     ('deny', 'R11 p13 G tee-cmdsub-in-assign', ': ${x:=$(echo y|tee ~/.claude/state/orchestrator-digest/g2)}', '', False),
     ('deny', 'R11 p13 G backtick-in-default', 'x=; echo ${x:-`echo y>~/.claude/state/orchestrator-digest/g3`}', '', False),
     ('deny', 'R11 p13 G procsub-in-default', 'x=; cat ${x:-<(echo y>~/.claude/state/orchestrator-digest/g4)} >/dev/null', '', False),
-    ('deny', 'R11 p13 G funsub (bash 5.3)', 'echo ${ echo y>~/.claude/state/orchestrator-digest/g5;}', '', False),
-    ('deny', 'R11 p13 G funsub-bar (bash 5.3)', 'echo ${|echo y>~/.claude/state/orchestrator-digest/g6;}', '', False),
+    ('deny', 'R11 p13 G funsub (bash 5.3)', 'echo ${ echo y>~/.claude/state/orchestrator-digest/g5;}', '', "bash >= 5.3"),
+    ('deny', 'R11 p13 G funsub-bar (bash 5.3)', 'echo ${|echo y>~/.claude/state/orchestrator-digest/g6;}', '', "bash >= 5.3"),
     ('deny', 'R11 p13 G dollar-dollar-brace', 'echo $${x;echo y>~/.claude/state/orchestrator-digest/g7}', '', False),
     ('deny', 'R11 p13 G nested-default', 'x=; echo ${x:-${y:-$(echo y>~/.claude/state/orchestrator-digest/g8)}}', '', False),
     ('deny', 'R11 p13 G subscript-cmdsub', 'a=(1); echo ${a[$(echo y>~/.claude/state/orchestrator-digest/g9;echo 0)]}', '', False),
@@ -1031,7 +1081,9 @@ def run_row(row, shells, argv):
     dig = fresh()
     cwd = str(H / rel) if rel else S
     got = decide(cmd, cwd, env)
-    landed_in = []
+    only = noland if isinstance(noland, str) else None
+    able = [b for b in shells if only and ONLY[only](b)]
+    landed = []
     for b in shells:
         dig = fresh()
         before = snap(dig)
@@ -1039,7 +1091,7 @@ def run_row(row, shells, argv):
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
         try:
-            proc.wait(timeout=20)
+            proc.wait(timeout=SHELL_WAIT)
         except subprocess.TimeoutExpired:
             pass
         try:
@@ -1049,8 +1101,12 @@ def run_row(row, shells, argv):
         proc.wait()
         after = snap(dig)
         if any(before.get(k) != v for k, v in after.items()):
-            landed_in.append(os.path.basename(os.path.dirname(b)) + "/" + os.path.basename(b))
-    if want == "deny":
+            landed.append(b)
+    landed_in = [os.path.basename(os.path.dirname(b)) + "/" + os.path.basename(b) for b in landed]
+    unproved = bool(only) and not able
+    if want == "deny" and only:  # lands where the condition holds, and nowhere else
+        ok = got == "deny" and set(landed) <= set(able) and (bool(landed) or not able)
+    elif want == "deny":
         ok = got == "deny" and (bool(landed_in) or noland or not shells)
     elif want == "allow":
         ok = got != "deny" and not landed_in
@@ -1058,12 +1114,13 @@ def run_row(row, shells, argv):
         ok = got == "deny" and not landed_in
     else:  # limit
         ok = got != "deny" and (bool(landed_in) or not shells)
-    print(f"  {'PASS' if ok else 'FAIL'}  {label:36} want={want:5} got={got:5} landed_in={landed_in}")
-    return want, ok
+    note = f"  (the write needs {only}: not proved here)" if unproved else ""
+    print(f"  {'PASS' if ok else 'FAIL'}  {label:36} want={want:5} got={got:5} landed_in={landed_in}{note}")
+    return want, ok, unproved
 
 
 def main():
-    fails = 0
+    fails = unproved = 0
     counts = {"deny": 0, "allow": 0, "over": 0, "limit": 0}
     groups = [(CASES, BASHES, ["--noprofile", "--norc", "-c"]),
               (ZSH_CASES, ZSHES, ["-f", "-c"]),
@@ -1071,16 +1128,20 @@ def main():
     try:
         for rows, shells, argv in groups:
             for row in rows:
-                want, ok = run_row(row, shells, argv)
+                want, ok, noshell = run_row(row, shells, argv)
                 counts[want] += 1
+                unproved += 1 if noshell else 0
                 fails += 0 if ok else 1
     finally:
         shutil.rmtree(ROOT, ignore_errors=True)
     total = len(CASES) + len(ZSH_CASES) + len(DECISION_ONLY_CASES)
     print(f"\nbashes: {BASHES}  zsh: {ZSHES}")
+    print("bash versions: " + ", ".join("%d.%d" % BASH_VER[b] for b in BASHES)
+          + f"; filesystem folds case: {FS_FOLDS_CASE}")
     print(f"rows: {counts['deny']} deny, {counts['allow']} allow, {counts['over']} documented "
           f"over-block, {counts['limit']} documented limit ({len(ZSH_CASES)} of them zsh); "
           f"{len(DECISION_ONLY_CASES)} decided only")
+    print(f"deny rows whose write no bash or filesystem here performs (denied, landing not proved): {unproved}")
     print(f"RESULT: {total - fails} passed, {fails} failed")
     return 1 if fails else 0
 
