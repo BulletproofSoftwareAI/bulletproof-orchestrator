@@ -1,0 +1,54 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request: { branches: [main] }
+permissions:
+  contents: read
+jobs:
+  tests:
+    # ubuntu-24.04, not ubuntu-latest: the README promises Python 3.9, and
+    # setup-python has no 3.9 build for the newer image.
+    runs-on: ubuntu-24.04
+    # Most of the run is tests/test_digest_guard_live.py: over 800 commands in
+    # real shells, the deepest of which take a minute or two each on Linux.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported Python (Apple's /usr/bin/python3) and a current one.
+        python-version: ['3.9', '3.15']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Interpreter under test
+        # The suites and hooks/install.sh start `python3`, so that is the name
+        # that has to resolve to the matrix version.
+        env:
+          WANT: ${{ matrix.python-version }}
+        run: |
+          python3 -c 'import os, sys; got = "%d.%d" % sys.version_info[:2]; print(sys.version); sys.exit(0 if got == os.environ["WANT"] else "python3 is %s, expected %s" % (got, os.environ["WANT"]))'
+      - name: Install zsh
+        # tests/test_digest_guard_live.py runs its zsh rows in a real zsh and
+        # would otherwise decide them without running them. The image has no zsh.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends zsh
+          zsh --version
+      - name: Syntax check (compile all Python)
+        # Bytecode goes to the runner's temp directory, so the checkout the
+        # suites read stays exactly as committed.
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/pycache
+        run: git ls-files -z '*.py' | xargs -0 python3 -m compileall -q
+      - name: Manifests parse
+        run: |
+          git ls-files '*.json' | while IFS= read -r f; do
+            python3 -m json.tool "$f" > /dev/null || { echo "::error::$f is not valid JSON"; exit 1; }
+          done
+      - name: Test suite
+        # Every suite, shipped defaults. Needs only python3, bash and zsh; no
+        # network. The two live-environment checks (T7-40, T12 replay) read an
+        # operator's own Claude Code config and stay off, as documented.
+        run: tests/run_all.sh
