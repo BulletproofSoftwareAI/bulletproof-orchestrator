@@ -3,6 +3,50 @@
 All notable changes to bulletproof-orchestrator. Versions follow semver;
 `.claude-plugin/plugin.json` is the single version source.
 
+## 0.2.12 — 2026-11-10 security review fix
+
+One fix from the 2026-11-10 org security review, the repository's first CI workflow, and
+link updates. The digest write guard (`hooks/digest_write_guard.py`) is unchanged, so
+the known limitations listed under 0.2.11 still apply.
+
+### Security
+- **Digest append: the sanitiser runs its strip rules to a fixed point.** At 0.2.11
+  `sanitize_untrusted` (`hooks/orchestrator_digest_append.py`) ran the rules once, and one
+  pass could assemble what it strips: `[ver[verified]ified]` lost its inner marker and the
+  halves rejoined as `[verified]`, and ``` ``<!--x-->` ``` lost its comment and became a
+  code fence. So text returned by a subagent could put a provenance marker, a fence or an
+  HTML-comment delimiter on a digest line. The rules now repeat until the text stops
+  changing (at most 8 passes), and the result is checked directly: if it is still changing
+  at the bound, or a marker, fence or comment delimiter is left, the append is rejected
+  (exit 2, nothing written) with `REJECTED — bullet: ...` or `REJECTED — --task: ...` on
+  stderr. The same applies to `--task`.
+
+### Changed behaviour
+- A digest append whose bullet or `--task` nests marker text deeper than 8 passes can
+  undo is now rejected, where 0.2.11 wrote a line. Ordinary bullets, the word "verified"
+  in prose and inline code are written exactly as before (T16-39, T16-40).
+
+### Tests
+- `tests/test_digest_append.py` T16-28 to T16-40: nested and split markers with every
+  bracket pair, a fence and a comment delimiter rebuilt by stripping, nesting past the
+  bound (rejected, no file), a nested forgery in `--task`, and two rows showing ordinary
+  text is untouched.
+- `tests/test_digest_guard_live.py` (harness only): the temp directory name avoids `zz`
+  (a 1-in-200 flake), deep-nesting rows get the time they need on Linux, and six landing
+  conditions (case-insensitive filesystem, bash version) come from the platform instead of
+  assuming macOS.
+
+### CI
+- New `.github/workflows/ci.yml`: on every pull request and push to `main`, compile all
+  Python, parse every JSON manifest and run `tests/run_all.sh` (all 15 suites) on
+  ubuntu-24.04 with Python 3.9 and 3.15, with zsh installed. Before this the repository
+  had no workflow.
+
+### Documentation
+- Repository links and install commands (README, SECURITY.md, `plugin.json` homepage)
+  point at the `BulletproofSoftwareAI` organization.
+- README "What ships" reads v0.2.12.
+
 ## 0.2.11 — 2026-11-06 release fix round 11
 
 ### Known limitations
