@@ -371,7 +371,14 @@ elif env["ORCHESTRATOR_MODE"] != "shadow":
     print(f"  env.ORCHESTRATOR_MODE already set to {env['ORCHESTRATOR_MODE']!r} — left alone")
 
 tmp = SETTINGS + ".tmp.install"
-with open(tmp, "w", encoding="utf-8") as fh:
+# The rewritten file keeps the original's mode. settings.json often holds
+# tokens in its env block, and this script runs under umask 022: a plain
+# open() would turn a 0600 file into 0644. The temp file is created 0600 and
+# given the original's mode before any content is written to it.
+mode = os.stat(SETTINGS).st_mode & 0o7777
+fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    os.fchmod(fd, mode)
     json.dump(post, fh, indent=2)
     fh.write("\n")
 os.replace(tmp, SETTINGS)
