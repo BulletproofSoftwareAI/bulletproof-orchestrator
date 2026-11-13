@@ -8,7 +8,7 @@ jobs:
   tests:
     # ubuntu-24.04, not ubuntu-latest: the README promises Python 3.9, and
     # setup-python has no 3.9 build for the newer image.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.BP_RUNNER_LINUX_SUDO || 'ubuntu-24.04' }}
     # Most of the run is tests/test_digest_guard_live.py: over 800 commands in
     # real shells, the deepest of which take a minute or two each on Linux.
     timeout-minutes: 45
