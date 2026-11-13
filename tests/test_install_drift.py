@@ -64,7 +64,7 @@ def sha256(path: Path) -> str:
 
 
 def sandbox_install(extra_args=(), break_hook=None, settings_text=None,
-                    prefix_name="claude", env=None):
+                    prefix_name="claude", env=None, settings_mode=None):
     """Install into a throwaway prefix. Optionally sabotage one hook first."""
     root = Path(tempfile.mkdtemp(prefix="t7-"))
     prefix = root / prefix_name
@@ -73,6 +73,8 @@ def sandbox_install(extra_args=(), break_hook=None, settings_text=None,
         settings_text = LIVE_SETTINGS.read_text(encoding="utf-8")
     settings = prefix / "settings.json"
     settings.write_text(settings_text, encoding="utf-8")
+    if settings_mode is not None:
+        settings.chmod(settings_mode)
     before = settings.read_bytes()
 
     hooks_dir = REPO / "hooks"
@@ -213,6 +215,24 @@ def c_idempotent():
         return f"rc={proc.returncode} unchanged={'yes' if first == second else 'NO'}"
     finally:
         cleanup(res)
+
+
+def c_settings_mode_kept(*modes):
+    """The rewritten settings.json keeps the mode the operator gave the original.
+    Its `env` block often holds tokens, so a 0600 file must not come back 0644
+    (the installer runs under umask 022)."""
+    out = []
+    for mode in modes:
+        res = sandbox_install(settings_mode=mode)
+        try:
+            if res["rc"] != 0:
+                return f"rc={res['rc']} for mode {oct(mode)}"
+            if res["settings"].read_bytes() == res["before"]:
+                return f"settings.json was not rewritten for mode {oct(mode)}"
+            out.append(oct(res["settings"].stat().st_mode & 0o7777))
+        finally:
+            cleanup(res)
+    return "modes=" + ",".join(out)
 
 
 def c_legacy_commands_not_duplicated():
@@ -399,6 +419,8 @@ CASES = [
     ("T7-07 second run is idempotent", "rc=0 unchanged=yes", c_idempotent),
     ("T7-08 legacy plain-python3 entries are not duplicated", "rc=0 legacy=4 unchanged=yes",
      c_legacy_commands_not_duplicated),
+    ("T7-09 rewritten settings.json keeps its mode", "modes=0o600,0o640,0o644",
+     lambda: c_settings_mode_kept(0o600, 0o640, 0o644)),
     ("T7-10 FAIL-CLOSED: broken router aborts before write",
      "rc=nonzero settings_unchanged=yes scripts_copied=0",
      lambda: c_fail_closed("orchestrator_route.py")),
