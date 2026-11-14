@@ -6,7 +6,7 @@
     {
       "name": "bulletproof-orchestrator",
       "description": "Main session acts as a lightweight orchestrator: delegates read-many/return-little work to subagents, keeps only cited conclusions",
-      "version": "0.2.12",
+      "version": "0.2.13",
       "source": "./",
       "author": { "name": "bulletproofsoftware-ai" }
     }

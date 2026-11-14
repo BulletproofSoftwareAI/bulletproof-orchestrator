@@ -1,7 +1,7 @@
 {
   "name": "bulletproof-orchestrator",
   "description": "Lightweight orchestrator posture: scout/verifier/worker subagents with a citation return contract (enforced for digest bullets), plus router, nudge, posture-injector and digest-guard hooks.",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "author": {
     "name": "bulletproofsoftware-ai"
   },
