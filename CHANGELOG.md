@@ -3,6 +3,35 @@
 All notable changes to bulletproof-orchestrator. Versions follow semver;
 `.claude-plugin/plugin.json` is the single version source.
 
+## 0.2.13 — 2026-11-14 security triage fix
+
+One fix from the 2026-11-13 triage of the 2026-11-10 org security review, and a CI runner
+change.
+
+### Security
+- **Installer keeps the mode of `settings.json` (triage row 20, #4).** `hooks/install.sh`
+  rewrote `settings.json` through a temp file created under `umask 022`, so a
+  `settings.json` kept at 0600 (its `env` block often holds tokens) became 0644 after an
+  install. The temp file is now created 0600 and given the original file's mode before any
+  content is written to it, then moved into place.
+
+### Changed behaviour
+- After an install the rewritten `settings.json` has the mode the original had: a file
+  that was 0644 stays 0644, one that was 0600 stays 0600 (before: every mode became 0644).
+  Nothing else about the installer changes.
+
+### Tests
+- `tests/test_install_drift.py` T7-09: the rewritten `settings.json` keeps its mode, with
+  originals at 0600, 0640 and 0644.
+
+### CI
+- The `tests` job (Python 3.9 and 3.15) runs on the self-hosted runner named by the
+  repository variable `BP_RUNNER_LINUX_SUDO`, and falls back to `ubuntu-24.04` when the
+  variable is not set (#3).
+
+### Documentation
+- README "What ships" reads v0.2.13.
+
 ## 0.2.12 — 2026-11-10 security review fix
 
 One fix from the 2026-11-10 org security review, the repository's first CI workflow, and
