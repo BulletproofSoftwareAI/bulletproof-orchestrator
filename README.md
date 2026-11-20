@@ -36,6 +36,26 @@ reusable templates for both are in `docs/templates/`.
 
 ---
 
+## Place in the Bulletproof suite
+
+bulletproof-orchestrator is one of the six Claude Code plugins in release one of the Bulletproof
+suite ([`bulletproofsoftware`](https://github.com/BulletproofSoftwareAI/bulletproofsoftware)),
+which is in progress: nothing from that release is published yet. In that repository, at the
+time of writing:
+
+- `components.lock` pins this plugin at tag `bulletproof-orchestrator--v0.2.13`, commit
+  `f78d64e33841a6ced7803d39d30ea42073c9e98e`, for the `workspace` image. This repository's
+  default branch is at that same commit.
+- `build/components/orchestrator.files` lists the paths of this repository that go into that
+  image: the plugin as Claude Code loads it, without `tests/`, `.github/` and the repository's
+  development files.
+- In the workspace container, `bp-claude-plugins` installs the six plugins from the image's own
+  `bulletproof` marketplace with no network.
+
+The steps below are for using the plugin on its own, outside the suite.
+
+---
+
 ## Install
 
 Requires Claude Code with plugin support and `python3` (3.9+, standard library
