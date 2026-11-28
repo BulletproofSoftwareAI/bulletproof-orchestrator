@@ -683,6 +683,18 @@ that loop's environment (its launcher, not your global settings).
 
 ---
 
+## Place in the Bulletproof suite
+
+The orchestrator is one of the Claude Code plugins in the
+[Bulletproof suite](https://github.com/BulletproofSoftwareAI/bulletproofsoftware)
+[v1.0.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.0)
+(2026-11-28). The suite's `components.lock` pins this repository at tag
+`bulletproof-orchestrator--v0.2.13`, commit `f78d64e`, for its `workspace` image, and installs
+it from the `bulletproof` catalog under the same id as above,
+`bulletproof-orchestrator@bulletproof`.
+
+---
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
