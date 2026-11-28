@@ -44,14 +44,19 @@ on current Python 3 releases. Hooks run as `python3 -B`, so they never leave
 bytecode caches behind (Apple's Python would otherwise write them under
 `~/Library/Caches`).
 
-From a shell (or the same commands as `/plugin ...` inside a session):
+From a shell (or the same commands as `/plugin ...` inside a session), through the
+Bulletproof plugin catalog (this installs the orchestrator only):
 
 ```bash
-claude plugin marketplace add BulletproofSoftwareAI/bulletproof-orchestrator
-claude plugin install bulletproof-orchestrator@bulletproof-orchestrator
+claude plugin marketplace add BulletproofSoftwareAI/bulletproof-marketplace
+claude plugin install bulletproof-orchestrator@bulletproof
 ```
 
-Or from a local clone (useful for development):
+`bulletproof-orchestrator@bulletproof` is the plugin's one install name, alone or with the rest of
+the suite. Ports and install names of every Bulletproof product: [PORTS.md](https://github.com/BulletproofSoftwareAI/bulletproof-marketplace/blob/main/PORTS.md).
+
+Or from a local clone (for development; registering the clone as a marketplace installs it under
+the separate id `bulletproof-orchestrator@bulletproof-orchestrator`, so use one id or the other):
 
 ```bash
 git clone https://github.com/BulletproofSoftwareAI/bulletproof-orchestrator
@@ -87,8 +92,8 @@ Then:
 updates with:
 
 ```bash
-claude plugin marketplace update bulletproof-orchestrator
-claude plugin update bulletproof-orchestrator@bulletproof-orchestrator
+claude plugin marketplace update bulletproof
+claude plugin update bulletproof-orchestrator@bulletproof
 ```
 
 Because the hooks ship inside the plugin, an update reaches them too (a managed
