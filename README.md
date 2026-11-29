@@ -685,13 +685,24 @@ that loop's environment (its launcher, not your global settings).
 
 ## Place in the Bulletproof suite
 
-The orchestrator is one of the Claude Code plugins in the
-[Bulletproof suite](https://github.com/BulletproofSoftwareAI/bulletproofsoftware)
-[v1.0.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.0)
-(2026-11-28). The suite's `components.lock` pins this repository at tag
-`bulletproof-orchestrator--v0.2.13`, commit `f78d64e`, for its `workspace` image, and installs
-it from the `bulletproof` catalog under the same id as above,
-`bulletproof-orchestrator@bulletproof`.
+[bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware) runs
+the Bulletproof tools as one Docker Compose stack.
+[Bulletproof suite v1.0.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.0),
+released 2026-11-28, records:
+
+- **Pinned release.** `components.lock` pins this repo at tag
+  `bulletproof-orchestrator--v0.2.13`, commit `f78d64e33841a6ced7803d39d30ea42073c9e98e`, for
+  the `workspace` image.
+- **What goes into the image.** `build/components/orchestrator.files` lists the paths copied in:
+  the plugin as Claude Code loads it (`.claude-plugin`, `agents`, `skills`, `hooks`), with
+  `config.example`, `docs`, this README, the changelog, `SECURITY.md` and the licence.
+  `tests/`, `.github/` and the repository's development files are left out.
+- **How it is installed there.** In the workspace container, `bp-claude-plugins` installs the
+  six suite plugins from the image's own `bulletproof` marketplace, with no network, under the
+  same id as above, `bulletproof-orchestrator@bulletproof`. The managed settings allow no other
+  marketplace (`strictKnownMarketplaces`).
+
+The install steps above are for using the plugin on its own, outside the suite.
 
 ---
 
