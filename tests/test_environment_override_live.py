@@ -54,11 +54,11 @@ Usage:
 """
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
-import uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -137,7 +137,10 @@ def check_session(events, rc, stderr):
     if not init:
         return f"no init event (rc={rc}, stderr={stderr.strip()[:200]!r})", ""
     if init.get("apiKeySource") != "none":
-        return f"apiKeySource={init.get('apiKeySource')!r}, want 'none' (subscription only)", ""
+        # The value is only a label for where the CLI found a credential, but CodeQL treats
+        # anything read from an "apiKey..." field as a secret, so it is not echoed here.
+        return "apiKeySource is not 'none': a metered API key or token is in use " \
+               "(want subscription only)", ""
     paths = [real(p.get("path", "")) for p in init.get("plugins", []) if p.get("name") == PLUGIN]
     if paths != [real(REPO)]:
         return f"{PLUGIN} plugin paths={paths}, want only this repo", ""
@@ -158,8 +161,7 @@ def main() -> int:
         print("\nRESULT: 0 passed, 1 failed")
         return 1
 
-    # A per-run nonce, not a credential. uuid keeps CodeQL from treating it as a secret.
-    marker = "T20MARK-" + uuid.uuid4().hex[:12]
+    marker = "T20MARK-" + secrets.token_hex(6)
     repo_ctx = real(REPO / "skills" / "orchestrator-context")
     repo_env = real(REPO / "skills" / "orchestrator-environment")
     results = []
