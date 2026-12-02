@@ -3,7 +3,7 @@ name: worker
 description: Scoped editor for an explicit brief. Give it exact files and exact changes; it edits only those and returns a ≤20-line cited diff summary. Surgical by default — touches nothing outside the brief and flags adjacent problems instead of fixing them. Use for well-specified changes, never for exploratory work. Cannot spawn subagents; all fan-out stays with you.
 tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 model: inherit
-skills: [orchestrator-context]
+skills: [orchestrator-context, orchestrator-environment]
 memory: project
 ---
 

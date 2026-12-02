@@ -1,7 +1,7 @@
 # bulletproof-orchestrator
 
 A lightweight orchestrator posture for Claude Code: three delegated subagents
-(`scout`, `verifier`, `worker`), one preloaded context skill, four hooks that
+(`scout`, `verifier`, `worker`), two preloaded skills, four hooks that
 deliver and enforce the posture, and a citation return contract. The contract is
 enforced at the digest chokepoint (every digest bullet needs a C1–C4 citation);
 the report-level rules RC-1..RC-6 are guidance in the context skill, and no hook
@@ -17,7 +17,8 @@ answer without paying the context cost of the search.
 | Component | File | What it does |
 |---|---|---|
 | Subagents | `agents/{scout,verifier,worker}.md` | The delegation roster (below). |
-| Context skill | `skills/orchestrator-context/SKILL.md` | Preloaded into each subagent: environment facts, memory protocol, return contract. **A template — fill in your own environment.** |
+| Context skill | `skills/orchestrator-context/SKILL.md` | Preloaded into each subagent: untrusted-input framing, the return contract, honest uncertainty. Upstream-owned; leave it alone. |
+| Environment skill | `skills/orchestrator-environment/SKILL.md` | Preloaded into each subagent after the context skill: environment facts, memory protocol, fragile-host rules. **A template — supply your own (step 1 below).** |
 | Router | `hooks/orchestrator_route.py` (`UserPromptSubmit`) | Scores each prompt for delegation shape and, in live mode, adds a two-line hint naming the agent. |
 | Delegation nudge | `hooks/delegate_nudge.py` (`PreToolUse` `Grep\|Read`) | Notices broad inline greps and large reads and suggests `scout`. |
 | Posture injector | `hooks/orchestrator_session_context.py` (`SessionStart`) | Injects the orchestrator rules on every `SessionStart`, whatever its source (startup, resume, clear, compact), at most 2,000 chars each time. |
@@ -71,14 +72,36 @@ The subagents appear as `bulletproof-orchestrator:scout`,
 
 Then:
 
-1. **Fill in the context skill.** `skills/orchestrator-context/SKILL.md` ships as
-   a template. Subagents do not inherit your `CLAUDE.md` or memory, so the facts
-   they need (SSH conventions, host roles, code root, fragile-host rules) go
-   there. Keep real hostnames and credentials out of any public fork.
-   `claude plugin update` replaces the plugin's files, so edits made to the
-   installed copy of `SKILL.md` are lost on the next update. Keep the populated
-   copy in a private fork of this repository (installed from that fork), and
-   re-apply it after taking upstream changes.
+1. **Supply your environment skill.** `skills/orchestrator-environment/SKILL.md`
+   ships as a blank template. The facts subagents need (SSH conventions, host
+   roles, code root, memory tools, fragile-host rules) go in your own copy of
+   it. Whether a subagent also receives your `CLAUDE.md` or memory index
+   depends on your setup; this skill is the channel the plugin guarantees.
+   Do not edit the plugin's copy: `claude plugin update` replaces it. Instead,
+   copy it to a skill with the same name, outside the plugin:
+
+   ```bash
+   mkdir -p ~/.claude/skills/orchestrator-environment     # every project
+   cp skills/orchestrator-environment/SKILL.md ~/.claude/skills/orchestrator-environment/
+   # or, for one project: <project>/.claude/skills/orchestrator-environment/SKILL.md
+   ```
+
+   Keep `name: orchestrator-environment` and replace every `<placeholder>`.
+   The agents preload the skill by its bare name, and a user- or project-scope
+   skill with that name replaces the plugin's template as a whole (keep every
+   section you want). The return contract lives in the separate
+   `orchestrator-context` skill, which you do not copy, so contract changes
+   keep reaching your subagents through ordinary updates. Project scope is
+   checked end to end by the opt-in T20 test (see [Tests](#tests)); user scope
+   follows the same rule but T20 does not write to your config directory to
+   check it. Your copy is also listed as a skill in the main session. Keep
+   real hostnames and credentials out of any public repository.
+
+   Upgrading from 0.2.13 or earlier with a populated `orchestrator-context`
+   (in a fork or as your own skill of that name): move its "Hot infrastructure
+   facts", "Memory protocol" and "Fragile-host rules" sections into your
+   `orchestrator-environment` copy, then drop your `orchestrator-context`
+   override or fork change so the upstream contract applies.
 2. **Watch shadow mode, then go live.** The shadow log is
    `<config-dir>/state/orchestrator-shadow/<date>.jsonl`. When the verdicts look
    right, set `"env": { "ORCHESTRATOR_MODE": "live" }` in your `settings.json`.
@@ -102,7 +125,7 @@ install does not — see below). Release notes and any config migration are in
 
 ### Manifest rule
 
-Agents, the skill and `hooks/hooks.json` are discovered by **directory
+Agents, the skills and `hooks/hooks.json` are discovered by **directory
 convention**, not by manifest declaration. This project keeps `plugin.json` to
 exactly six keys — `name`, `description`, `version`, `author`, `license`,
 `homepage` — and `tests/test_manifest.py` enforces it. Do not add `agents`,
@@ -152,7 +175,7 @@ Two consequences to accept before using it:
   tests/test_install_drift.py` runs T7-40, which reports drift between the
   repo and the installed copies; see [Tests](#tests)).
 - **Keep the plugin's copies quiet.** If the plugin stays enabled (for the
-  agents and skill), set `BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS=off`, or every
+  agents and skills), set `BULLETPROOF_ORCHESTRATOR_PLUGIN_HOOKS=off`, or every
   hook fires twice.
 
 ---
@@ -611,6 +634,7 @@ the digest. T18 pins each one with an `over` row or a noted `deny` row.
 tests/run_all.sh          # every suite, shipped defaults, no env overrides
 python3 tests/test_digest_append.py   # the chokepoint on its own
 ORCHESTRATOR_LIVE_CHECKS=1 tests/run_all.sh   # also run the live environment group
+ORCHESTRATOR_LIVE_CLAUDE=1 python3 tests/test_environment_override_live.py   # T20, runs claude
 ```
 
 On a clean machine `tests/run_all.sh` needs nothing but `python3`; no suite
@@ -632,9 +656,22 @@ would have read, and the suite still passes.
 
 The flag only selects tests: no hook and not `hooks/install.sh` reads it.
 
+A third opt-in check runs the Claude Code CLI itself, so it has its own switch,
+`ORCHESTRATOR_LIVE_CLAUDE=1`, and spends model usage (default `haiku`, set
+`ORCHESTRATOR_LIVE_CLAUDE_MODEL` to change it):
+
+| Check | Runs | Precondition | With the switch set |
+|---|---|---|---|
+| `test_environment_override_live.py` T20 | `claude -p --plugin-dir <repo>` twice, each dispatching `scout` once: a plain temp project, and one with its own `.claude/skills/orchestrator-environment/SKILL.md` | `claude` on `PATH`, logged in with a subscription (the run FAILS unless the session reports `apiKeySource: none`; API-key variables are removed from its environment) | Reads the scout's transcript under `<config-dir>/projects/` and FAILS unless the control run preloads both skills from the repo and the override run preloads the project's environment skill **and** the repo's contract skill, with no template text. |
+
+T20 uses your own user settings and login (a fresh `CLAUDE_CONFIG_DIR` is not
+logged in, and a headless run cannot log in). Start it from a plain shell:
+some managed setups refuse the `Agent` tool when a parent process's command
+line restricts setting sources.
+
 | Suite | Covers |
 |---|---|
-| `test_manifest.py` | T1 — manifest key set, agent frontmatter, `scout` has no write primitive and no `memory` key, SKILL.md size and headings, `hooks/hooks.json` (the four hooks, timeouts in seconds, kill switch), version agreement. |
+| `test_manifest.py` | T1 — manifest key set, agent frontmatter (both skills preloaded, in order), `scout` has no write primitive and no `memory` key, size and headings of both skills, the contract only in `orchestrator-context` and the environment placeholders only in `orchestrator-environment`, the override paths, `hooks/hooks.json` (the four hooks, timeouts in seconds, kill switch), version agreement. |
 | `test_description_budget.py` | T2 — ≤400 chars each, and a live re-measurement against the assumed 15,000-token budget. |
 | `test_return_contract.py` | T3 — RC-1/2/4/6, the C1–C4 citation forms, uncertainty exemption. |
 | `test_citation_carry_through.py` | T10 — RC-7 markers and the three C-2 forgery fixtures. |
@@ -649,12 +686,13 @@ The flag only selects tests: no hook and not `hooks/install.sh` reads it.
 | `test_shadow_mode.py` | Shadow mode logs and never emits. |
 | `test_install_drift.py` | T7 — the optional installer: fail-closed sequence, idempotence, pre-flight of all four hooks, a prefix with spaces, the `PYTHON` interpreter; T7-40 drift vs installed copies is in the live environment group. |
 | `test_router_replay.py` | T12 — classifier fixtures always; the replay of your own transcript corpus (`<config-dir>/projects/*/*.jsonl`) is in the live environment group. It reports, does not gate, the DELEGATE rate. |
+| `test_environment_override_live.py` | T20 — a project-scope `orchestrator-environment` replaces the template while the contract skill stays; SKIPPED unless `ORCHESTRATOR_LIVE_CLAUDE=1`. |
 
 Every suite is table-driven. Each suite that exercises a hook or the installer
 runs the shipped script via `subprocess`; `test_return_contract.py` holds the
 reference RC validator and checks it directly (T10 imports it), and
 `test_manifest.py` and `test_description_budget.py` read the shipped files. **No suite sets an `ORCHESTRATOR_*` variable for the run as a
-whole** (`ORCHESTRATOR_LIVE_CHECKS` is set by you, and only selects tests) — a test that tunes the artifact it is testing is measuring something
+whole** (`ORCHESTRATOR_LIVE_CHECKS` and `ORCHESTRATOR_LIVE_CLAUDE` are set by you, and only select tests) — a test that tunes the artifact it is testing is measuring something
 nobody ships. Suites that need a filesystem run the script under a throwaway
 `HOME` with `CLAUDE_CONFIG_DIR` cleared, so they never touch your config
 directory. `tests/analyze_router_signal.py` is the single analysis path over

@@ -3,7 +3,7 @@ name: verifier
 description: Adversarial checker for one specific claim. Give it a single assertion; it tries to DISPROVE it and returns either checkable citations that confirm it or a concrete refutation. Read-only plus Bash for running verification commands. Use before relaying any consequential claim to the user. Does not fix anything — it only adjudicates.
 tools: ["Read", "Grep", "Glob", "Bash"]
 model: inherit
-skills: [orchestrator-context]
+skills: [orchestrator-context, orchestrator-environment]
 memory: project
 ---
 
@@ -27,7 +27,7 @@ it is a different dispatch with a different brief.
    expected. A command whose output you did not paste is not evidence.
 
 `Bash` is governed inside subagents — any `PreToolUse` hooks your environment
-registers still fire. Use your environment's SSH port (see the orchestrator-context skill) and append `2>/dev/null` to suppress banner
+registers still fire. Use your environment's SSH port (see the orchestrator-environment skill) and append `2>/dev/null` to suppress banner
 contamination.
 
 ## Verdicts
