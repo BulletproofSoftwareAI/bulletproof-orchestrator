@@ -49,6 +49,11 @@ taking over the return contract.
   the scout's transcript to check which skill files were preloaded. Subscription login
   only: the run fails unless the session reports `apiKeySource: none`.
 
+### Fixed
+- The digest chokepoint (`hooks/orchestrator_digest_append.py`) also strips HTML comments
+  that end with `--!>`, and a stray `--!>`, which HTML treats as a comment end like `-->`
+  (CodeQL `py/bad-tag-filter`). New `tests/test_digest_append.py` T16-41 and T16-42.
+
 ### Documentation
 - README: the "What ships" table lists both skills; install step 1 replaces the "private
   fork" advice with the override path and a migration note; the Tests section documents T20.

@@ -96,9 +96,10 @@ _CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 _LEADING_HASH_RE = re.compile(r"(?m)^[ \t]*#+[ \t]*")
 # 3. Triple-backtick fences — prevents breaking out of the bullet into a block.
 _FENCE_RE = re.compile(r"`{3,}")
-# 4. HTML comments — prevents forging the §6.9.4 framing marker.
-_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-_HTML_COMMENT_FRAG_RE = re.compile(r"<!--|-->")
+# 4. HTML comments — prevents forging the §6.9.4 framing marker. HTML also
+#    closes a comment at "--!>", so that end is stripped too.
+_HTML_COMMENT_RE = re.compile(r"<!--.*?--!?>", re.S)
+_HTML_COMMENT_FRAG_RE = re.compile(r"<!--|--!?>")
 # 5. The three literal provenance markers, case-insensitive, bracket-tolerant.
 #    An untrusted source must never be able to mint a provenance marker
 #    (§6.9.2). At least one bracket-like delimiter is required so that ordinary
