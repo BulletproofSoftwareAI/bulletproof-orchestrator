@@ -4,8 +4,14 @@
 Deterministic. Asserts the plugin.json key set is EXACTLY the six
 allowed keys (a custom key causes silent loader rejection, constraint #2), that
 each agent file carries the required frontmatter and none of the silently
-ignored keys (constraint #1), and that SKILL.md fits its budget and carries all
-seven §4.2 headings.
+ignored keys (constraint #1), and that the two preloaded skills fit their budget
+and carry the seven §4.2 headings between them: the contract in
+`orchestrator-context`, the operator-environment template in
+`orchestrator-environment`, and neither part in the other skill.
+
+Why two skills: a user- or project-scope skill with the same bare name replaces
+a plugin skill as a whole. Kept apart, an operator overrides the environment and
+the upstream contract still reaches the subagents.
 
 Run with no env overrides.
 """
@@ -22,6 +28,7 @@ MANIFEST = REPO / ".claude-plugin" / "plugin.json"
 MARKETPLACE = REPO / ".claude-plugin" / "marketplace.json"
 HOOKS_JSON = REPO / "hooks" / "hooks.json"
 SKILL = REPO / "skills" / "orchestrator-context" / "SKILL.md"
+ENV_SKILL = REPO / "skills" / "orchestrator-environment" / "SKILL.md"
 AGENT_DIR = REPO / "agents"
 
 ALLOWED_MANIFEST_KEYS = {"name", "description", "version", "author", "license", "homepage"}
@@ -49,16 +56,47 @@ SCOUT_TOOLS = ["Read", "Grep", "Glob", "WebFetch", "WebSearch"]
 # C-1: no write primitive of any kind may appear in scout's tool set.
 WRITE_PRIMITIVES = {"Write", "Edit", "NotebookEdit", "Bash", "Agent", "Task"}
 
+# The agents preload both skills, in this order.
+EXPECTED_AGENT_SKILLS = "[orchestrator-context, orchestrator-environment]"
 SKILL_MAX_CHARS = 6000
+# Both skills are injected into every subagent; this caps what they cost together.
+SKILLS_COMBINED_MAX_CHARS = 7500
+# The contract: upstream-owned, never overridden by an operator.
 SKILL_HEADINGS = [
     "## Why you are reading this",
-    "## Hot infrastructure facts",
-    "## Memory protocol",
-    "## Fragile-host rules",
     "## The return contract",
     "## Honest uncertainty",
     "## What you cannot do",
 ]
+# The operator-environment template: what an operator overrides.
+ENV_SKILL_HEADINGS = [
+    "## How this skill is supplied",
+    "## Hot infrastructure facts",
+    "## Memory protocol",
+    "## Fragile-host rules",
+]
+# Text that belongs to the contract and must appear in no other skill: an
+# operator's copy of orchestrator-environment must not need to carry it.
+CONTRACT_MARKERS = [
+    "## The return contract", "| RC-1 |", "| RC-8 |", "Four accepted citation forms",
+    "**C1 file**", "**C4 identifier**", "## Honest uncertainty", "DIGEST:",
+]
+# Environment placeholders and template notes; the contract skill carries none.
+ENV_MARKERS = [
+    "## Hot infrastructure facts", "## Memory protocol", "## Fragile-host rules",
+    "TEMPLATE", "`<port>`", "`<alias>`", "<your recall tool>", "<your store tool>",
+    "`<destructive action>`",
+]
+# The override path the environment skill must tell operators about.
+ENV_OVERRIDE_PATHS = [
+    "~/.claude/skills/orchestrator-environment/SKILL.md",
+    ".claude/skills/orchestrator-environment/SKILL.md",
+]
+# Whether a subagent receives the operator's CLAUDE.md or memory index depends
+# on the setup, so no shipped skill may assert that it did not load.
+DID_NOT_LOAD_RE = re.compile(
+    r"(?is)(MEMORY\.md|CLAUDE\.md|memory)[^.]{0,120}?"
+    r"\b(did|do|does)\s+(\*\*)?not(\*\*)?\s+(load|inherit|propagate)")
 
 FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
 TOP_KEY_RE = re.compile(r"(?m)^([A-Za-z_][A-Za-z0-9_-]*):")
@@ -122,8 +160,8 @@ def c_agent_frontmatter_wellformed() -> str:
         want_model = EXPECTED_MODELS.get(p.stem, "inherit")
         if fm_value(fm, "model") != want_model:
             bad.append(f"{p.name}:model!={want_model}")
-        if fm_value(fm, "skills") != "[orchestrator-context]":
-            bad.append(f"{p.name}:skills!=[orchestrator-context]")
+        if fm_value(fm, "skills") != EXPECTED_AGENT_SKILLS:
+            bad.append(f"{p.name}:skills!={EXPECTED_AGENT_SKILLS}")
         if p.stem in AGENTS_WITH_MEMORY and fm_value(fm, "memory") != "project":
             bad.append(f"{p.name}:memory!=project")
     return "ok" if not bad else ";".join(bad)
@@ -182,10 +220,10 @@ def c_skill_size() -> str:
     return "ok" if n <= SKILL_MAX_CHARS else f"{n}>{SKILL_MAX_CHARS}"
 
 
-def c_skill_headings_present_in_order() -> str:
-    text = SKILL.read_text(encoding="utf-8")
+def _headings_in_order(path: Path, headings) -> str:
+    text = path.read_text(encoding="utf-8")
     pos = -1
-    for h in SKILL_HEADINGS:
+    for h in headings:
         i = text.find(f"\n{h}\n")
         if i < 0:
             return f"missing:{h}"
@@ -193,6 +231,91 @@ def c_skill_headings_present_in_order() -> str:
             return f"out-of-order:{h}"
         pos = i
     return "ok"
+
+
+def c_skill_headings_present_in_order() -> str:
+    return _headings_in_order(SKILL, SKILL_HEADINGS)
+
+
+def c_env_skill_frontmatter() -> str:
+    fm = frontmatter(ENV_SKILL)
+    if not fm:
+        return "no-frontmatter"
+    if fm_value(fm, "name") != "orchestrator-environment":
+        return "bad-name"
+    return "ok" if fm_value(fm, "description") else "no-description"
+
+
+def c_env_skill_headings_present_in_order() -> str:
+    return _headings_in_order(ENV_SKILL, ENV_SKILL_HEADINGS)
+
+
+def c_skills_size() -> str:
+    """Each skill within SKILL_MAX_CHARS, both together within the combined cap."""
+    sizes = {p.parent.name: len(p.read_text(encoding="utf-8")) for p in (SKILL, ENV_SKILL)}
+    bad = [f"{n}:{s}>{SKILL_MAX_CHARS}" for n, s in sizes.items() if s > SKILL_MAX_CHARS]
+    total = sum(sizes.values())
+    if total > SKILLS_COMBINED_MAX_CHARS:
+        bad.append(f"combined:{total}>{SKILLS_COMBINED_MAX_CHARS}")
+    return "ok" if not bad else ";".join(bad)
+
+
+def _all_skill_files():
+    return sorted((REPO / "skills").glob("*/SKILL.md"))
+
+
+def c_contract_only_in_context_skill() -> str:
+    """The contract is present in orchestrator-context and in no other skill,
+    so overriding orchestrator-environment cannot drop or fork it."""
+    bad = []
+    ctx = SKILL.read_text(encoding="utf-8")
+    bad += [f"context-missing:{m}" for m in CONTRACT_MARKERS if m not in ctx]
+    for p in _all_skill_files():
+        if p == SKILL:
+            continue
+        text = p.read_text(encoding="utf-8")
+        bad += [f"{p.parent.name}-has:{m}" for m in CONTRACT_MARKERS if m in text]
+    return "ok" if not bad else ";".join(bad)
+
+
+def c_env_placeholders_only_in_env_skill() -> str:
+    """The environment template is present in orchestrator-environment and in
+    no other skill, so an operator never has to override the contract skill."""
+    bad = []
+    if ENV_SKILL.is_file():
+        env = ENV_SKILL.read_text(encoding="utf-8")
+        bad += [f"environment-missing:{m}" for m in ENV_MARKERS if m not in env]
+    else:
+        bad.append("environment-skill-absent")
+    for p in _all_skill_files():
+        if p == ENV_SKILL:
+            continue
+        text = p.read_text(encoding="utf-8")
+        bad += [f"{p.parent.name}-has:{m}" for m in ENV_MARKERS if m in text]
+    return "ok" if not bad else ";".join(bad)
+
+
+def c_env_skill_states_override_path() -> str:
+    """The template tells operators where their own copy goes."""
+    text = ENV_SKILL.read_text(encoding="utf-8")
+    missing = [p for p in ENV_OVERRIDE_PATHS if p not in text]
+    return "ok" if not missing else f"missing={missing}"
+
+
+def c_verifier_points_to_env_skill_for_ssh_port() -> str:
+    text = (AGENT_DIR / "verifier.md").read_text(encoding="utf-8")
+    return "ok" if "SSH port (see the orchestrator-environment skill)" in text \
+        else "verifier SSH-port pointer does not name orchestrator-environment"
+
+
+def c_skills_do_not_assert_memory_did_not_load() -> str:
+    """Neither skill claims the operator's CLAUDE.md/MEMORY.md did not load."""
+    bad = []
+    for p in _all_skill_files():
+        m = DID_NOT_LOAD_RE.search(p.read_text(encoding="utf-8"))
+        if m:
+            bad.append(f"{p.parent.name}:{' '.join(m.group(0).split())[:80]!r}")
+    return "ok" if not bad else ";".join(bad)
 
 
 def c_skill_states_untrusted_framing() -> str:
@@ -209,7 +332,7 @@ def c_skill_states_rc8_digest_contract() -> str:
 def c_no_raw_ipv4_in_shipped_text() -> str:
     """§4.3 redaction rule — aliases and ports, never raw IPs."""
     bad = []
-    for p in [SKILL] + sorted(AGENT_DIR.glob("*.md")):
+    for p in _all_skill_files() + sorted(AGENT_DIR.glob("*.md")):
         for hit in IPV4_RE.findall(p.read_text(encoding="utf-8")):
             bad.append(f"{p.name}:{hit}")
     return "ok" if not bad else ";".join(bad)
@@ -373,7 +496,7 @@ CASES = [
     ("T1-09 scout has NO write primitive (C-1)", "ok", c_scout_has_no_write_primitive),
     ("T1-10 SKILL.md frontmatter", "ok", c_skill_exists_and_frontmatter),
     ("T1-11 SKILL.md <= 6000 chars", "ok", c_skill_size),
-    ("T1-12 SKILL.md has all 7 headings in order", "ok", c_skill_headings_present_in_order),
+    ("T1-12 context SKILL.md has its 4 headings in order", "ok", c_skill_headings_present_in_order),
     ("T1-13 SKILL.md states untrusted framing", "ok", c_skill_states_untrusted_framing),
     ("T1-14 SKILL.md states RC-8 DIGEST contract", "ok", c_skill_states_rc8_digest_contract),
     ("T1-15 no raw IPv4 in shipped text", "ok", c_no_raw_ipv4_in_shipped_text),
@@ -385,6 +508,14 @@ CASES = [
     ("T1-21 kill switch positive control (hooks act)", "ok", c_hooks_kill_switch_positive_control),
     ("T1-22 hook commands run python3 -B (no bytecode)", "ok", c_hooks_json_no_bytecode),
     ("T1-23 scout sets no memory (would add Edit/Write)", "ok", c_scout_has_no_memory),
+    ("T1-24 environment SKILL.md frontmatter", "ok", c_env_skill_frontmatter),
+    ("T1-25 environment SKILL.md has its 4 headings", "ok", c_env_skill_headings_present_in_order),
+    ("T1-26 skills <= 6000 each, <= 7500 together", "ok", c_skills_size),
+    ("T1-27 contract only in orchestrator-context", "ok", c_contract_only_in_context_skill),
+    ("T1-28 env placeholders only in orchestrator-env", "ok", c_env_placeholders_only_in_env_skill),
+    ("T1-29 environment skill states override paths", "ok", c_env_skill_states_override_path),
+    ("T1-30 verifier SSH port -> orchestrator-environment", "ok", c_verifier_points_to_env_skill_for_ssh_port),
+    ("T1-31 skills do not assert memory did not load", "ok", c_skills_do_not_assert_memory_did_not_load),
 ]
 
 

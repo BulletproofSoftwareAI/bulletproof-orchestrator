@@ -54,6 +54,9 @@ SUITES=(
   # the real hook (~7s). It is a measurement as well as a test, and its DELEGATE
   # rate is a PROXY — deliberately not called a false-positive rate.
   "test_router_replay.py"
+  # T20 runs the Claude Code CLI with this repo as a plugin; it prints SKIP
+  # unless the caller sets ORCHESTRATOR_LIVE_CLAUDE=1 (spends model usage).
+  "test_environment_override_live.py"
 )
 
 for suite in "${SUITES[@]}"; do

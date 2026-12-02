@@ -3,6 +3,56 @@
 All notable changes to bulletproof-orchestrator. Versions follow semver;
 `.claude-plugin/plugin.json` is the single version source.
 
+## Unreleased
+
+The context skill is split in two, so an operator can supply their environment without
+taking over the return contract.
+
+### Changed behaviour
+- **New skill `orchestrator-environment`** (`skills/orchestrator-environment/SKILL.md`)
+  holds the operator-environment template that was in `orchestrator-context`: "Hot
+  infrastructure facts", "Memory protocol" and "Fragile-host rules", with the same blank
+  placeholders. Its first section tells operators how to supply their own copy.
+- **`orchestrator-context` is now the contract only**: untrusted-input framing, the return
+  contract (RC-1..RC-8, C1–C4), honest uncertainty and what a subagent cannot do. It points
+  subagents at `orchestrator-environment` for environment facts and tells them to treat
+  unfilled `<placeholders>` as unknown.
+- `scout`, `verifier` and `worker` preload `skills: [orchestrator-context,
+  orchestrator-environment]` (before: `[orchestrator-context]`). The verifier's SSH-port
+  pointer names `orchestrator-environment`.
+- Why: the agents preload skills by bare name, and a user- or project-scope skill with that
+  name replaces the plugin's skill as a whole. With one skill, an operator who filled in
+  their environment that way also replaced, and froze, the contract. Now they override
+  `orchestrator-environment` only (`~/.claude/skills/orchestrator-environment/SKILL.md`
+  or `<project>/.claude/skills/orchestrator-environment/SKILL.md`), and contract changes
+  keep arriving with plugin updates.
+- The skills no longer assert that the operator's `MEMORY.md` "did not load" into a
+  subagent. Whether a subagent receives `CLAUDE.md` or a memory index depends on the
+  setup; the text now says so and does not assume either way.
+
+### Migration
+- If you populated `orchestrator-context` (in a fork, or as your own skill of that name),
+  move its three environment sections into your own `orchestrator-environment` copy, then
+  drop your `orchestrator-context` change so the upstream contract applies. A leftover
+  override of `orchestrator-context` still replaces the contract, as before.
+
+### Tests
+- `tests/test_manifest.py`: T1-05 expects the two-skill list; T1-12 checks the contract
+  skill's four headings; new T1-24 to T1-31 check the environment skill's frontmatter and
+  headings, a size cap on each skill (6,000 chars) and on both together (7,500), that the
+  contract appears only in `orchestrator-context` and the environment placeholders only in
+  `orchestrator-environment`, the override paths, the verifier's pointer, and that no
+  skill asserts the operator's memory did not load. T1-15 (no raw IPv4) covers every skill.
+- New `tests/test_environment_override_live.py` (T20, opt-in with
+  `ORCHESTRATOR_LIVE_CLAUDE=1`, SKIP otherwise): runs `claude -p --plugin-dir <repo>`
+  in a plain temp project and in one with its own `orchestrator-environment`, and reads
+  the scout's transcript to check which skill files were preloaded. Subscription login
+  only: the run fails unless the session reports `apiKeySource: none`.
+
+### Documentation
+- README: the "What ships" table lists both skills; install step 1 replaces the "private
+  fork" advice with the override path and a migration note; the Tests section documents T20.
+
 ## 0.2.13 — 2026-11-14 security triage fix
 
 One fix from the 2026-11-13 triage of the 2026-11-10 org security review, and a CI runner

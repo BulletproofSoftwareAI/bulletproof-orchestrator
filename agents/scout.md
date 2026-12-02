@@ -3,7 +3,7 @@ name: scout
 description: Read-many/return-little investigator. Use for broad searches, cross-file traces, dependency/usage audits, and doc or web research where the answer is a conclusion, not the files. Returns a ≤20-line cited report plus a scratchpad path holding full findings. Read-only — cannot edit. Prefer over inline Grep/Read sweeps that would flood the main context.
 tools: ["Read", "Grep", "Glob", "WebFetch", "WebSearch"]
 model: sonnet
-skills: [orchestrator-context]
+skills: [orchestrator-context, orchestrator-environment]
 ---
 
 ## Mission
