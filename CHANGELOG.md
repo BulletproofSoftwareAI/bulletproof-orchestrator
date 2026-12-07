@@ -3,7 +3,7 @@
 All notable changes to bulletproof-orchestrator. Versions follow semver;
 `.claude-plugin/plugin.json` is the single version source.
 
-## Unreleased
+## 0.3.0 — 2026-12-07
 
 The context skill is split in two, so an operator can supply their environment without
 taking over the return contract.
