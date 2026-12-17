@@ -8,6 +8,8 @@ the report-level rules RC-1..RC-6 are guidance in the context skill, and no hook
 here checks subagent reports (SubagentStop enforcement belongs to
 bulletproof-validation-gate).
 
+![bulletproof-orchestrator — overview](docs/media/infographic.png)
+
 **The point:** keep the main session's context spent on judgment, not retrieval.
 A subagent reads a lot and returns a little, so the orchestrator learns the
 answer without paying the context cost of the search.
