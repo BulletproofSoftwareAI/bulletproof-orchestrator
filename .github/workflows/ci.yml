@@ -5,10 +5,44 @@ on:
 permissions:
   contents: read
 jobs:
+  # Docs-only fast path. Lists a pull request's files and outputs code=false only when every
+  # file is docs or media (docs/, media/, *.md, .gitignore, LICENSE). Any other event, an API
+  # error or an empty list gives code=true, so the jobs below run as before. Never fails.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+    outputs:
+      code: ${{ steps.f.outputs.code }}
+    steps:
+      - id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set +e
+          code=true
+          if [ "$EVENT" = "pull_request" ]; then
+            # A rename counts both its old and its new path.
+            files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+            rc=$?
+            printf '%s\n' "$files"
+            if [ "$rc" -eq 0 ] && [ -n "$files" ]; then
+              printf '%s\n' "$files" | grep -Ev '^(docs/|media/)|\.md$|^\.gitignore$|^LICENSE$' > /dev/null
+              [ "$?" -eq 1 ] && code=false
+            fi
+          fi
+          echo "code=$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
   tests:
     # ubuntu-24.04, not ubuntu-latest: the README promises Python 3.9, and
     # setup-python has no 3.9 build for the newer image.
     runs-on: ${{ vars.BP_RUNNER_LINUX_SUDO || 'ubuntu-24.04' }}
+    needs: changes
     # Most of the run is tests/test_digest_guard_live.py: over 800 commands in
     # real shells, the deepest of which take a minute or two each on Linux.
     timeout-minutes: 45
@@ -19,10 +53,13 @@ jobs:
         python-version: ['3.9', '3.15']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.changes.outputs.code != 'false'
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: needs.changes.outputs.code != 'false'
         with:
           python-version: ${{ matrix.python-version }}
       - name: Interpreter under test
+        if: needs.changes.outputs.code != 'false'
         # The suites and hooks/install.sh start `python3`, so that is the name
         # that has to resolve to the matrix version.
         env:
@@ -30,6 +67,7 @@ jobs:
         run: |
           python3 -c 'import os, sys; got = "%d.%d" % sys.version_info[:2]; print(sys.version); sys.exit(0 if got == os.environ["WANT"] else "python3 is %s, expected %s" % (got, os.environ["WANT"]))'
       - name: Install zsh
+        if: needs.changes.outputs.code != 'false'
         # tests/test_digest_guard_live.py runs its zsh rows in a real zsh and
         # would otherwise decide them without running them. The image has no zsh.
         run: |
@@ -37,17 +75,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends zsh
           zsh --version
       - name: Syntax check (compile all Python)
+        if: needs.changes.outputs.code != 'false'
         # Bytecode goes to the runner's temp directory, so the checkout the
         # suites read stays exactly as committed.
         env:
           PYTHONPYCACHEPREFIX: ${{ runner.temp }}/pycache
         run: git ls-files -z '*.py' | xargs -0 python3 -m compileall -q
       - name: Manifests parse
+        if: needs.changes.outputs.code != 'false'
         run: |
           git ls-files '*.json' | while IFS= read -r f; do
             python3 -m json.tool "$f" > /dev/null || { echo "::error::$f is not valid JSON"; exit 1; }
           done
       - name: Test suite
+        if: needs.changes.outputs.code != 'false'
         # Every suite, shipped defaults. Needs only python3, bash and zsh; no
         # network. The two live-environment checks (T7-40, T12 replay) read an
         # operator's own Claude Code config and stay off, as documented.
