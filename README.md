@@ -10,6 +10,9 @@ bulletproof-validation-gate).
 
 ![bulletproof-orchestrator — overview](docs/media/infographic.png)
 
+> 📺 **Media:** a generated slide deck, explainer video, and briefing document live in
+> [`media/`](media/).
+
 **The point:** keep the main session's context spent on judgment, not retrieval.
 A subagent reads a lot and returns a little, so the orchestrator learns the
 answer without paying the context cost of the search.
