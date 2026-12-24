@@ -730,18 +730,18 @@ that loop's environment (its launcher, not your global settings).
 
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware) runs
 the Bulletproof tools as one Docker Compose stack.
-[Bulletproof suite v1.0.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.0),
-released 2026-11-28, records:
+[Bulletproof suite v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.7)
+records:
 
 - **Pinned release.** `components.lock` pins this repo at tag
-  `bulletproof-orchestrator--v0.2.13`, commit `f78d64e33841a6ced7803d39d30ea42073c9e98e`, for
+  `bulletproof-orchestrator--v0.3.0`, commit `b5556eda86218baff21c4ef28d5131a78110ca32`, for
   the `workspace` image.
 - **What goes into the image.** `build/components/orchestrator.files` lists the paths copied in:
   the plugin as Claude Code loads it (`.claude-plugin`, `agents`, `skills`, `hooks`), with
   `config.example`, `docs`, this README, the changelog, `SECURITY.md` and the licence.
   `tests/`, `.github/` and the repository's development files are left out.
 - **How it is installed there.** In the workspace container, `bp-claude-plugins` installs the
-  six suite plugins from the image's own `bulletproof` marketplace, with no network, under the
+  seven suite plugins from the image's own `bulletproof` marketplace, with no network, under the
   same id as above, `bulletproof-orchestrator@bulletproof`. The managed settings allow no other
   marketplace (`strictKnownMarketplaces`).
 
