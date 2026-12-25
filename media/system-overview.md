@@ -228,7 +228,7 @@ ORCHESTRATOR_LIVE_CLAUDE=1 python3 tests/test_environment_override_live.py # Liv
 | `test_environment_override_live.py` | `T20` — End-to-end verification of project skill overrides replacing templates while preserving context contracts (requires `ORCHESTRATOR_LIVE_CLAUDE=1`). |
 
 ### Bulletproof Suite Integration
-Within the larger [Bulletproof suite v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware) release (in preparation):
+Within the larger [Bulletproof suite v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware) release:
 * Pinned repository tag: `bulletproof-orchestrator--v0.3.0`.
 * Pinned commit hash: `b5556eda86218baff21c4ef28d5131a78110ca32`.
 * Files installed into image: `.claude-plugin`, `agents`, `skills`, `hooks`, `config.example`, `docs`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE`. (`tests/` and `.github/` are omitted).
