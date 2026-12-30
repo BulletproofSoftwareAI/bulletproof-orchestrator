@@ -3,6 +3,12 @@
 All notable changes to bulletproof-orchestrator. Versions follow semver;
 `.claude-plugin/plugin.json` is the single version source.
 
+## Unreleased
+
+### Changed
+- The README says which release the picture, deck, video and briefing describe, and that the
+  suite versions they name are older.
+
 ## 0.3.0 — 2026-12-07
 
 The context skill is split in two, so an operator can supply their environment without
