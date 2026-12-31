@@ -730,7 +730,7 @@ that loop's environment (its launcher, not your global settings).
 
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware) runs
 the Bulletproof tools as one Docker Compose stack.
-[Bulletproof suite v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.7)
+[Bulletproof suite v1.1.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.1.0)
 records:
 
 - **Pinned release.** `components.lock` pins this repo at tag
@@ -742,8 +742,9 @@ records:
   `tests/`, `.github/` and the repository's development files are left out.
 - **How it is installed there.** In the workspace container, `bp-claude-plugins` installs the
   seven suite plugins from the image's own `bulletproof` marketplace, with no network, under the
-  same id as above, `bulletproof-orchestrator@bulletproof`. The managed settings allow no other
-  marketplace (`strictKnownMarketplaces`).
+  same id as above, `bulletproof-orchestrator@bulletproof`. The managed settings allow only the
+  image's two local marketplaces (`strictKnownMarketplaces`): `bulletproof`, and
+  `bulletproof-policy`, which supplies the managed `recheck` plugin.
 
 The install steps above are for using the plugin on its own, outside the suite.
 
