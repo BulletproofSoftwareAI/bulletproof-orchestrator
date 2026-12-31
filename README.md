@@ -11,7 +11,8 @@ bulletproof-validation-gate).
 ![bulletproof-orchestrator — overview](docs/media/infographic.png)
 
 > 📺 **Media:** a generated slide deck, explainer video, and briefing document live in
-> [`media/`](media/).
+> [`media/`](media/). They and the picture above describe 0.3.0. The picture and the
+> briefing name older suite versions (v1.0.0 and v1.0.7).
 
 **The point:** keep the main session's context spent on judgment, not retrieval.
 A subagent reads a lot and returns a little, so the orchestrator learns the
